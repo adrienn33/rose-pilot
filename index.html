@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rose Pilot</title>
+  <!-- Google Font for storybook charm -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    /* Reset and full-viewport non-scrolling layout */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #26293a;
+      font-family: 'Fredoka', sans-serif;
+      color: #231f20;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: none; /* Hide default cursor during active flight */
+      touch-action: none;
+    }
+
+    canvas.show-cursor {
+      cursor: default;
+    }
+
+    /* --- HUD Layer --- */
+    .hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .hud-bottom {
+      display: flex;
+      justify-content: flex-end;
+      align-items: flex-end;
+    }
+
+    /* Storybook paper-ink badge styling */
+    .ink-pill {
+      background: rgba(255, 250, 242, 0.88);
+      border: 2.5px solid #231f20;
+      border-radius: 18px;
+      padding: 8px 14px;
+      box-shadow: 3px 4px 0px rgba(35, 31, 32, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(4px);
+    }
+
+    .lives-container {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .heart-icon {
+      width: 26px;
+      height: 26px;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s;
+    }
+
+    .heart-icon.lost {
+      opacity: 0.22;
+      transform: scale(0.8);
+      filter: grayscale(1);
+    }
+
+    .combo-badge {
+      background: #ffd166;
+      color: #231f20;
+      border: 2.5px solid #231f20;
+      border-radius: 14px;
+      padding: 4px 12px;
+      font-weight: 700;
+      font-size: 1rem;
+      box-shadow: 2px 3px 0px rgba(35, 31, 32, 0.3);
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.2s, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .combo-badge.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .hud-top-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .score-group {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+
+    .score-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #231f20;
+    }
+
+    .best-value {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #6b5b5e;
+      letter-spacing: 0.02em;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: rgba(255, 250, 242, 0.92);
+      border: 2.5px solid #231f20;
+      border-radius: 14px;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 2px 3px 0px rgba(35, 31, 32, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s;
+      color: #231f20;
+    }
+
+    .icon-btn:hover {
+      background: #fff3dc;
+      transform: translateY(-1px);
+      box-shadow: 3px 4px 0px rgba(35, 31, 32, 0.4);
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 1px 1px 0px rgba(35, 31, 32, 0.35);
+    }
+
+    /* Bottom-right iconic sketch counters */
+    .sketch-counters {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      background: rgba(255, 250, 242, 0.88);
+      border: 2.5px solid #231f20;
+      border-radius: 20px;
+      padding: 8px 18px;
+      box-shadow: 3px 4px 0px rgba(35, 31, 32, 0.35);
+    }
+
+    .counter-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .counter-num {
+      font-family: 'Patrick Hand', cursive;
+      font-size: 1.85rem;
+      font-weight: 700;
+      color: #231f20;
+      min-width: 24px;
+      text-align: left;
+      line-height: 1;
+    }
+
+    /* --- Overlays (Start, Pause, Game Over) --- */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(28, 29, 44, 0.52);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 20px;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      background: #fffaf2;
+      border: 3.5px solid #231f20;
+      border-radius: 28px;
+      max-width: 480px;
+      width: 100%;
+      padding: 28px 30px;
+      text-align: center;
+      box-shadow: 7px 9px 0px rgba(35, 31, 32, 0.45);
+      position: relative;
+    }
+
+    .game-title {
+      font-size: 2.6rem;
+      font-weight: 700;
+      color: #231f20;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+      line-height: 1.05;
+    }
+
+    .game-subtitle {
+      font-family: 'Patrick Hand', cursive;
+      font-size: 1.25rem;
+      color: #6b5b5e;
+      margin-bottom: 20px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .legend-item {
+      background: #f6efe4;
+      border: 2px solid #231f20;
+      border-radius: 16px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-item.danger {
+      background: #f9ecec;
+    }
+
+    .legend-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #231f20;
+    }
+
+    .legend-sub {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #6b5b5e;
+    }
+
+    .controls-hint {
+      font-size: 0.88rem;
+      color: #5c5356;
+      margin-bottom: 22px;
+      background: #f1e9dc;
+      border-radius: 12px;
+      padding: 8px 12px;
+      border: 1.5px dashed #9e8e85;
+    }
+
+    .primary-btn {
+      background: linear-gradient(180deg, #f28482 0%, #e06368 100%);
+      color: #fff;
+      border: 3px solid #231f20;
+      border-radius: 18px;
+      padding: 14px 36px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #231f20;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #231f20;
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #231f20;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: #f6efe4;
+      border: 2px solid #231f20;
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .stat-box-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #6b5b5e;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-box-val {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #231f20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .new-best-tag {
+      display: inline-block;
+      background: #ffd166;
+      border: 2px solid #231f20;
+      border-radius: 10px;
+      padding: 2px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 540px) {
+      .hud {
+        padding: 10px 12px;
+      }
+      .ink-pill {
+        padding: 6px 10px;
+      }
+      .sketch-counters {
+        padding: 6px 12px;
+        gap: 12px;
+      }
+      .counter-num {
+        font-size: 1.5rem;
+      }
+      .card {
+        padding: 22px 18px;
+      }
+      .game-title {
+        font-size: 2.1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas" class="show-cursor"></canvas>
+
+    <!-- HUD Overlay -->
+    <div class="hud" id="hud">
+      <div class="hud-top">
+        <!-- Top-Left: Lives & Combo -->
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div class="ink-pill">
+            <div class="lives-container" id="livesContainer">
+              <!-- 3 Hand-drawn Hearts -->
+              <svg class="heart-icon" viewBox="0 0 32 32" fill="none">
+                <path d="M16 27.5C16 27.5 4.5 20.2 4.5 11.8C4.5 7.8 7.6 5 11.1 5C13.4 5 15.1 6.3 16 7.8C16.9 6.3 18.6 5 20.9 5C24.4 5 27.5 7.8 27.5 11.8C27.5 20.2 16 27.5 16 27.5Z" fill="#e86f78" stroke="#231f20" stroke-width="2.5" stroke-linejoin="round"/>
+                <path d="M9.5 10.5C9.5 9.2 10.5 8.2 11.8 8.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <svg class="heart-icon" viewBox="0 0 32 32" fill="none">
+                <path d="M16 27.5C16 27.5 4.5 20.2 4.5 11.8C4.5 7.8 7.6 5 11.1 5C13.4 5 15.1 6.3 16 7.8C16.9 6.3 18.6 5 20.9 5C24.4 5 27.5 7.8 27.5 11.8C27.5 20.2 16 27.5 16 27.5Z" fill="#e86f78" stroke="#231f20" stroke-width="2.5" stroke-linejoin="round"/>
+                <path d="M9.5 10.5C9.5 9.2 10.5 8.2 11.8 8.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <svg class="heart-icon" viewBox="0 0 32 32" fill="none">
+                <path d="M16 27.5C16 27.5 4.5 20.2 4.5 11.8C4.5 7.8 7.6 5 11.1 5C13.4 5 15.1 6.3 16 7.8C16.9 6.3 18.6 5 20.9 5C24.4 5 27.5 7.8 27.5 11.8C27.5 20.2 16 27.5 16 27.5Z" fill="#e86f78" stroke="#231f20" stroke-width="2.5" stroke-linejoin="round"/>
+                <path d="M9.5 10.5C9.5 9.2 10.5 8.2 11.8 8.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+          <div class="combo-badge" id="comboBadge">x2 Combo!</div>
+        </div>
+
+        <!-- Top-Right: Score, Best, Mute, Pause -->
+        <div class="hud-top-right">
+          <div class="ink-pill">
+            <div class="score-group">
+              <div class="score-value" id="scoreDisplay">0</div>
+              <div class="best-value" id="bestDisplay">BEST 0</div>
+            </div>
+          </div>
+          <button class="icon-btn" id="muteBtn" title="Mute / Unmute Sound" aria-label="Toggle Sound">
+            <svg id="soundOnIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="soundOffIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+          <button class="icon-btn" id="pauseBtn" title="Pause Game" aria-label="Pause Game">
+            <svg id="pauseIcon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4.5" height="16" rx="1.5"></rect>
+              <rect x="13.5" y="4" width="4.5" height="16" rx="1.5"></rect>
+            </svg>
+            <svg id="playIconSmall" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom-Right: Iconic Sketch Counters -->
+      <div class="hud-bottom">
+        <div class="sketch-counters">
+          <!-- Pink Rose Counter -->
+          <div class="counter-item" title="Roses Caught">
+            <svg width="34" height="30" viewBox="0 0 36 32" fill="none">
+              <path d="M7 18C6 12 10 7 18 7C26 7 30 12 29 18C28 24 23 26 18 26C13 26 8 24 7 18Z" fill="#e88a96" stroke="#231f20" stroke-width="2.2"/>
+              <path d="M12 16C12 12.5 14.5 10.5 18 10.5C21.5 10.5 24 12.5 24 16C24 19.5 21.5 22 18 22C14.5 22 12 19.5 12 16Z" fill="#f3a6b0" stroke="#231f20" stroke-width="1.9"/>
+              <path d="M15.5 15.5C15.5 14 16.8 13.2 18.2 13.5C19.6 13.8 20.2 15.2 19.5 16.5C18.8 17.8 17 18 16 17" stroke="#231f20" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M13 25L18 29L23 25" fill="#5e9163" stroke="#231f20" stroke-width="1.8" stroke-linejoin="round"/>
+            </svg>
+            <span class="counter-num" id="roseCountDisplay">0</span>
+          </div>
+          <!-- Golden Rosebud Counter -->
+          <div class="counter-item" title="Golden Buds Caught">
+            <svg width="26" height="32" viewBox="0 0 28 34" fill="none">
+              <path d="M14 4C18 10 21 15 19 21C17.5 24.5 10.5 24.5 9 21C7 15 10 10 14 4Z" fill="#f6c953" stroke="#231f20" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M14 5C15.5 11 15.5 17 14 22" stroke="#231f20" stroke-width="1.7" stroke-linecap="round"/>
+              <path d="M9 21C10 25 12 27 14 28C16 27 18 25 19 21" fill="#5e9163" stroke="#231f20" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M14 28V32" stroke="#231f20" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <span class="counter-num" id="budCountDisplay">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h1 class="game-title">Rose Pilot</h1>
+        <p class="game-subtitle">Soar through the twilight sky &amp; gather a bouquet!</p>
+
+        <div class="legend-grid">
+          <div class="legend-item">
+            <svg width="38" height="32" viewBox="0 0 36 32" fill="none">
+              <path d="M7 18C6 12 10 7 18 7C26 7 30 12 29 18C28 24 23 26 18 26C13 26 8 24 7 18Z" fill="#e88a96" stroke="#231f20" stroke-width="2.2"/>
+              <path d="M12 16C12 12.5 14.5 10.5 18 10.5C21.5 10.5 24 12.5 24 16C24 19.5 21.5 22 18 22C14.5 22 12 19.5 12 16Z" fill="#f3a6b0" stroke="#231f20" stroke-width="1.9"/>
+              <path d="M15.5 15.5C15.5 14 16.8 13.2 18.2 13.5C19.6 13.8 20.2 15.2 19.5 16.5" stroke="#231f20" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <span class="legend-label">Pink Rose</span>
+            <span class="legend-sub">+10 pts</span>
+          </div>
+          <div class="legend-item">
+            <svg width="28" height="32" viewBox="0 0 28 34" fill="none">
+              <path d="M14 4C18 10 21 15 19 21C17.5 24.5 10.5 24.5 9 21C7 15 10 10 14 4Z" fill="#f6c953" stroke="#231f20" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M9 21C10 25 12 27 14 28C16 27 18 25 19 21" fill="#5e9163" stroke="#231f20" stroke-width="2"/>
+            </svg>
+            <span class="legend-label">Golden Bud</span>
+            <span class="legend-sub">+25 pts</span>
+          </div>
+          <div class="legend-item danger">
+            <svg width="40" height="32" viewBox="0 0 44 32" fill="none">
+              <path d="M5 20C12 8 20 26 28 14C32 8 37 12 39 18" stroke="#3c6e47" stroke-width="5" stroke-linecap="round"/>
+              <path d="M5 20C12 8 20 26 28 14C32 8 37 12 39 18" stroke="#231f20" stroke-width="2" stroke-linecap="round"/>
+              <polygon points="12,11 16,6 17,13" fill="#4f8a5b" stroke="#231f20" stroke-width="1.5"/>
+              <polygon points="21,21 24,27 26,20" fill="#4f8a5b" stroke="#231f20" stroke-width="1.5"/>
+              <polygon points="31,11 35,6 35,13" fill="#4f8a5b" stroke="#231f20" stroke-width="1.5"/>
+            </svg>
+            <span class="legend-label">Thorny Vine</span>
+            <span class="legend-sub">Avoid! (-1 ♥)</span>
+          </div>
+        </div>
+
+        <div class="controls-hint">
+          <strong>Fly:</strong> Move Mouse / Touch Drag &nbsp;•&nbsp; or <strong>WASD / Arrow Keys</strong>
+        </div>
+
+        <button class="primary-btn" id="startBtn">
+          <span>Take Flight</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div class="overlay hidden" id="pauseOverlay">
+      <div class="card" style="max-width:360px;">
+        <h2 class="game-title" style="font-size:2.2rem;">Paused</h2>
+        <p class="game-subtitle" style="margin-bottom:22px;">Catch your breath among the clouds.</p>
+        <button class="primary-btn" id="resumeBtn">Resume Flight</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div class="overlay hidden" id="gameOverOverlay">
+      <div class="card">
+        <h2 class="game-title" style="font-size:2.3rem;">Flight Complete!</h2>
+        <p class="game-subtitle" id="gameOverMsg">What a lovely bouquet!</p>
+        <div class="new-best-tag" id="newBestTag" style="display:none;">★ New High Score! ★</div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-box-label">Final Score</span>
+            <span class="stat-box-val" id="finalScoreVal">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-box-label">Best Score</span>
+            <span class="stat-box-val" id="finalBestVal">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-box-label">Roses Caught</span>
+            <span class="stat-box-val" id="finalRosesVal">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-box-label">Golden Buds</span>
+            <span class="stat-box-val" id="finalBudsVal">0</span>
+          </div>
+        </div>
+
+        <button class="primary-btn" id="restartBtn">
+          <span>Fly Again</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       ROSE PILOT - Hand-Drawn Storybook 2D Side-Scrolling Browser Game
+       ========================================================================= */
+
+    // --- DOM Elements ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const startOverlay = document.getElementById('startOverlay');
+    const pauseOverlay = document.getElementById('pauseOverlay');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+
+    const startBtn = document.getElementById('startBtn');
+    const resumeBtn = document.getElementById('resumeBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const muteBtn = document.getElementById('muteBtn');
+
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const bestDisplay = document.getElementById('bestDisplay');
+    const roseCountDisplay = document.getElementById('roseCountDisplay');
+    const budCountDisplay = document.getElementById('budCountDisplay');
+    const comboBadge = document.getElementById('comboBadge');
+    const livesContainer = document.getElementById('livesContainer');
+
+    const soundOnIcon = document.getElementById('soundOnIcon');
+    const soundOffIcon = document.getElementById('soundOffIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const playIconSmall = document.getElementById('playIconSmall');
+
+    const finalScoreVal = document.getElementById('finalScoreVal');
+    const finalBestVal = document.getElementById('finalBestVal');
+    const finalRosesVal = document.getElementById('finalRosesVal');
+    const finalBudsVal = document.getElementById('finalBudsVal');
+    const newBestTag = document.getElementById('newBestTag');
+
+    // --- Web Audio API Synthesizer ---
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              this.ctx = new AudioContextClass();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (e) {
+          // Audio context blocked or unsupported
+        }
+      },
+
+      toggleMute() {
+        this.muted = !this.muted;
+        soundOnIcon.style.display = this.muted ? 'none' : 'block';
+        soundOffIcon.style.display = this.muted ? 'block' : 'none';
+      },
+
+      // Warm storybook chime for catching a pink rose
+      playRose(combo = 1) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          // Pitch rises slightly with combo
+          const baseFreq = 523.25 * Math.pow(1.06, Math.min(combo - 1, 8));
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.14);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } catch (e) {}
+      },
+
+      // Bright sparkling arpeggio for catching a golden rosebud
+      playBud() {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const notes = [659.25, 880, 1174.66]; // E5, A5, D6
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const t = now + idx * 0.055;
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.16, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.3);
+          });
+        } catch (e) {}
+      },
+
+      // Dull prickly thud for hitting a thorny vine
+      playThorn() {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.22);
+
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } catch (e) {}
+      }
+    };
+
+    // --- Game State ---
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const STATE = {
+      START: 'start',
+      PLAYING: 'playing',
+      PAUSED: 'paused',
+      GAMEOVER: 'gameover'
+    };
+
+    let gameState = STATE.START;
+    let score = 0;
+    let bestScore = 0;
+    let rosesCaught = 0;
+    let budsCaught = 0;
+    let lives = 3;
+    let combo = 0;
+    let comboTimer = 0;
+    let elapsedTime = 0;
+    let difficulty = 1;
+    let shakeTime = 0;
+    let shakeMagnitude = 0;
+
+    // Load best score safely
+    try {
+      const saved = localStorage.getItem('rosePilotBestScore');
+      if (saved) bestScore = parseInt(saved, 10) || 0;
+    } catch (e) {}
+    bestDisplay.textContent = `BEST ${bestScore}`;
+
+    // --- Input Handling (Dual Mouse/Touch + Keyboard) ---
+    const keys = {};
+    const pointer = {
+      active: false,
+      x: 200,
+      y: 300
+    };
+    let controlMode = 'pointer'; // 'pointer' or 'keyboard'
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+        controlMode = 'keyboard';
+      }
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (gameState === STATE.PLAYING) togglePause();
+        else if (gameState === STATE.PAUSED) togglePause();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    function updatePointer(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = clientX - rect.left;
+      pointer.y = clientY - rect.top;
+      pointer.active = true;
+      controlMode = 'pointer';
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (gameState === STATE.PLAYING) {
+        updatePointer(e.clientX, e.clientY);
+      }
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (gameState === STATE.PLAYING && e.touches.length > 0) {
+        e.preventDefault();
+        updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (gameState === STATE.PLAYING && e.touches.length > 0) {
+        e.preventDefault();
+        updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: false });
+
+    // --- Player Object ---
+    const player = {
+      x: 180,
+      y: 260,
+      vx: 0,
+      vy: 0,
+      tilt: 0,
+      propAngle: 0,
+      invincibleTimer: 0,
+      armReach: 0,       // 0 = relaxed, 1 = reaching out to grab
+      armHoldingTimer: 0, // Briefly holds a tiny blossom in claw
+      puffTimer: 0,
+      reset() {
+        this.x = Math.min(200, width * 0.22);
+        this.y = height * 0.5;
+        this.vx = 0;
+        this.vy = 0;
+        this.tilt = 0;
+        this.invincibleTimer = 0;
+        this.armReach = 0;
+        this.armHoldingTimer = 0;
+        pointer.x = this.x;
+        pointer.y = this.y;
+      }
+    };
+
+    // --- Entities & Environment Arrays ---
+    let collectibles = []; // Roses & Golden Buds
+    let thorns = [];       // Thorny Vines
+    let particles = [];    // Petals, sparkles, puffs, leaves
+    let popups = [];       // Floating score text
+    let clouds = [];       // Parallax illustrated clouds
+    let windLines = [];    // Subtle wind speed lines
+    let stars = [];        // Subtle twilight stars
+
+    let flowerSpawnTimer = 0;
+    let thornSpawnTimer = 0;
+    let ribbonSpawnTimer = 6;
+
+    // --- Canvas Resize ---
+    function resizeCanvas() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initBackground();
+    }
+
+    function initBackground() {
+      clouds = [];
+      for (let i = 0; i < 8; i++) {
+        clouds.push({
+          x: Math.random() * (width + 300) - 100,
+          y: 40 + Math.random() * (height * 0.65),
+          scale: 0.65 + Math.random() * 0.85,
+          speed: 14 + Math.random() * 22,
+          layer: Math.random() < 0.5 ? 0 : 1
+        });
+      }
+      stars = [];
+      for (let i = 0; i < 28; i++) {
+        stars.push({
+          x: Math.random() * width,
+          y: Math.random() * (height * 0.45),
+          size: 1 + Math.random() * 1.8,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      windLines = [];
+      for (let i = 0; i < 7; i++) {
+        windLines.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          len: 50 + Math.random() * 90,
+          speed: 220 + Math.random() * 160,
+          alpha: 0.12 + Math.random() * 0.15
+        });
+      }
+    }
+
+    // --- Spawning Helpers ---
+    function spawnFlower(type, x, y) {
+      const isBud = type === 'bud';
+      const baseSpeed = isBud ? 270 : 175;
+      collectibles.push({
+        type,
+        x: x !== undefined ? x : width + 60,
+        y: y !== undefined ? y : 75 + Math.random() * (height - 150),
+        speed: (baseSpeed + Math.random() * 45) * difficulty,
+        bobAmp: isBud ? 10 : 18,
+        bobFreq: isBud ? 3.8 : 2.3,
+        phase: Math.random() * Math.PI * 2,
+        scale: isBud ? 0.92 : 1.0,
+        collected: false
+      });
+    }
+
+    function spawnRibbon() {
+      // Spawns a graceful arc of 4-5 roses with a golden bud at the crest
+      const count = 5;
+      const startY = 120 + Math.random() * (height - 240);
+      const arcDir = startY > height * 0.5 ? -1 : 1;
+      for (let i = 0; i < count; i++) {
+        const x = width + 70 + i * 72;
+        const y = startY + Math.sin((i / (count - 1)) * Math.PI) * 85 * arcDir;
+        const type = i === 2 ? 'bud' : 'rose';
+        spawnFlower(type, x, Math.max(70, Math.min(height - 70, y)));
+      }
+    }
+
+    function spawnThorn() {
+      const size = 0.78 + Math.random() * 0.48;
+      thorns.push({
+        x: width + 90,
+        y: 70 + Math.random() * (height - 140),
+        speed: (185 + Math.random() * 65) * difficulty,
+        size,
+        rot: (Math.random() - 0.5) * 0.5,
+        rotSpeed: (Math.random() - 0.5) * 0.9,
+        bobAmp: 12 + Math.random() * 14,
+        bobFreq: 1.8 + Math.random() * 1.2,
+        phase: Math.random() * Math.PI * 2,
+        radius: 26 * size // Fair, slightly forgiving hitbox
+      });
+    }
+
+    // --- Particle & Popup Creators ---
+    function spawnPetalBurst(x, y, isBud) {
+      const count = isBud ? 14 : 11;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 55 + Math.random() * 115;
+        particles.push({
+          kind: isBud ? 'sparkle' : 'petal',
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 20,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 6,
+          size: isBud ? 5 + Math.random() * 5 : 6 + Math.random() * 5,
+          color: isBud
+            ? (Math.random() < 0.5 ? '#ffd166' : '#fff3b0')
+            : (Math.random() < 0.5 ? '#f28482' : '#f7b2b7'),
+          life: 0.75 + Math.random() * 0.35,
+          maxLife: 1.0
+        });
+      }
+    }
+
+    function spawnLeafBurst(x, y) {
+      for (let i = 0; i < 14; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 70 + Math.random() * 140;
+        particles.push({
+          kind: 'leaf',
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 8,
+          size: 6 + Math.random() * 5,
+          color: Math.random() < 0.5 ? '#3c6e47' : '#5e9163',
+          life: 0.65 + Math.random() * 0.3,
+          maxLife: 0.95
+        });
+      }
+    }
+
+    function spawnPuff(x, y) {
+      particles.push({
+        kind: 'puff',
+        x,
+        y,
+        vx: -70 - Math.random() * 35,
+        vy: (Math.random() - 0.5) * 18,
+        size: 6 + Math.random() * 5,
+        life: 0.65,
+        maxLife: 0.65
+      });
+    }
+
+    function spawnPopup(x, y, text, color) {
+      popups.push({
+        x,
+        y,
+        text,
+        color,
+        life: 0.9,
+        maxLife: 0.9
+      });
+    }
+
+    // --- HUD Updates ---
+    function updateHUD() {
+      scoreDisplay.textContent = score;
+      bestDisplay.textContent = `BEST ${bestScore}`;
+      roseCountDisplay.textContent = rosesCaught;
+      budCountDisplay.textContent = budsCaught;
+
+      // Update hearts
+      const hearts = livesContainer.querySelectorAll('.heart-icon');
+      hearts.forEach((h, idx) => {
+        if (idx < lives) h.classList.remove('lost');
+        else h.classList.add('lost');
+      });
+
+      // Update combo badge
+      if (combo >= 2) {
+        comboBadge.textContent = `x${Math.min(combo, 5)} Combo!`;
+        comboBadge.classList.add('active');
+      } else {
+        comboBadge.classList.remove('active');
+      }
+    }
+
+    // --- Game Lifecycle ---
+    function startGame() {
+      SoundFX.init();
+      score = 0;
+      rosesCaught = 0;
+      budsCaught = 0;
+      lives = 3;
+      combo = 0;
+      comboTimer = 0;
+      elapsedTime = 0;
+      difficulty = 1;
+      shakeTime = 0;
+
+      collectibles = [];
+      thorns = [];
+      particles = [];
+      popups = [];
+      flowerSpawnTimer = 0.6;
+      thornSpawnTimer = 1.6;
+      ribbonSpawnTimer = 7.0;
+
+      player.reset();
+      gameState = STATE.PLAYING;
+
+      startOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      gameOverOverlay.classList.add('hidden');
+      canvas.classList.remove('show-cursor');
+
+      updateHUD();
+    }
+
+    function togglePause() {
+      if (gameState === STATE.PLAYING) {
+        gameState = STATE.PAUSED;
+        pauseOverlay.classList.remove('hidden');
+        canvas.classList.add('show-cursor');
+        pauseIcon.style.display = 'none';
+        playIconSmall.style.display = 'block';
+      } else if (gameState === STATE.PAUSED) {
+        gameState = STATE.PLAYING;
+        pauseOverlay.classList.add('hidden');
+        canvas.classList.remove('show-cursor');
+        pauseIcon.style.display = 'block';
+        playIconSmall.style.display = 'none';
+      }
+    }
+
+    function triggerGameOver() {
+      gameState = STATE.GAMEOVER;
+      canvas.classList.add('show-cursor');
+
+      let isNewBest = false;
+      if (score > bestScore) {
+        bestScore = score;
+        isNewBest = true;
+        try {
+          localStorage.setItem('rosePilotBestScore', String(bestScore));
+        } catch (e) {}
+      }
+
+      finalScoreVal.textContent = score;
+      finalBestVal.textContent = bestScore;
+      finalRosesVal.textContent = rosesCaught;
+      finalBudsVal.textContent = budsCaught;
+      newBestTag.style.display = isNewBest ? 'inline-block' : 'none';
+
+      updateHUD();
+      gameOverOverlay.classList.remove('hidden');
+    }
+
+    // --- Update Loop ---
+    function update(dt) {
+      // Background always drifts gently even on start screen
+      updateBackground(dt);
+
+      if (gameState !== STATE.PLAYING) {
+        // Gentle idle bob on start screen
+        if (gameState === STATE.START) {
+          player.propAngle += dt * 24;
+          player.y = height * 0.5 + Math.sin(performance.now() * 0.0025) * 14;
+        }
+        return;
+      }
+
+      elapsedTime += dt;
+      // Progressive difficulty curve
+      difficulty = 1 + Math.min(elapsedTime * 0.012, 1.15);
+
+      // Screen shake decay
+      if (shakeTime > 0) {
+        shakeTime = Math.max(0, shakeTime - dt);
+      }
+
+      // Combo decay timer
+      if (combo > 0) {
+        comboTimer -= dt;
+        if (comboTimer <= 0) {
+          combo = 0;
+          updateHUD();
+        }
+      }
+
+      // --- Player Movement ---
+      const marginX = 56;
+      const marginY = 58;
+      if (controlMode === 'keyboard') {
+        let ix = 0;
+        let iy = 0;
+        if (keys['ArrowUp'] || keys['KeyW']) iy -= 1;
+        if (keys['ArrowDown'] || keys['KeyS']) iy += 1;
+        if (keys['ArrowLeft'] || keys['KeyA']) ix -= 1;
+        if (keys['ArrowRight'] || keys['KeyD']) ix += 1;
+        if (ix !== 0 && iy !== 0) {
+          ix *= 0.7071;
+          iy *= 0.7071;
+        }
+        const moveSpeed = 420;
+        player.vx += (ix * moveSpeed - player.vx) * Math.min(1, dt * 12);
+        player.vy += (iy * moveSpeed - player.vy) * Math.min(1, dt * 12);
+        player.x += player.vx * dt;
+        player.y += player.vy * dt;
+      } else {
+        // Smooth follow pointer
+        const dx = pointer.x - player.x;
+        const dy = pointer.y - player.y;
+        const followStrength = 10.5;
+        player.vx = dx * followStrength;
+        player.vy = dy * followStrength;
+        player.x += player.vx * dt;
+        player.y += player.vy * dt;
+      }
+
+      // Keep inside viewport bounds
+      player.x = Math.max(marginX, Math.min(width - marginX, player.x));
+      player.y = Math.max(marginY, Math.min(height - marginY, player.y));
+
+      // Gentle plane tilt based on vertical velocity
+      const targetTilt = Math.max(-0.28, Math.min(0.28, player.vy * 0.00075));
+      player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 10);
+
+      // Propeller & mechanical arm animation
+      player.propAngle += dt * 36;
+      if (player.armReach > 0) {
+        player.armReach = Math.max(0, player.armReach - dt * 3.2);
+      }
+      if (player.armHoldingTimer > 0) {
+        player.armHoldingTimer = Math.max(0, player.armHoldingTimer - dt);
+      }
+      if (player.invincibleTimer > 0) {
+        player.invincibleTimer = Math.max(0, player.invincibleTimer - dt);
+      }
+
+      // Soft puff trail from tail
+      player.puffTimer -= dt;
+      if (player.puffTimer <= 0) {
+        player.puffTimer = 0.095;
+        spawnPuff(player.x - 42, player.y + 4);
+      }
+
+      // --- Spawners ---
+      flowerSpawnTimer -= dt;
+      if (flowerSpawnTimer <= 0) {
+        flowerSpawnTimer = Math.max(0.55, 1.35 / difficulty) + Math.random() * 0.4;
+        const type = Math.random() < 0.28 ? 'bud' : 'rose';
+        spawnFlower(type);
+      }
+
+      ribbonSpawnTimer -= dt;
+      if (ribbonSpawnTimer <= 0) {
+        ribbonSpawnTimer = 8.5 + Math.random() * 4.5;
+        spawnRibbon();
+      }
+
+      thornSpawnTimer -= dt;
+      if (thornSpawnTimer <= 0) {
+        thornSpawnTimer = Math.max(0.68, 1.95 / difficulty) + Math.random() * 0.55;
+        spawnThorn();
+      }
+
+      // --- Update Collectibles ---
+      // Generous grabber hitbox (covers plane + mechanical arm underneath)
+      const grabX = player.x + 14;
+      const grabY = player.y + 18;
+
+      for (let i = collectibles.length - 1; i >= 0; i--) {
+        const c = collectibles[i];
+        c.x -= c.speed * dt;
+        c.phase += c.bobFreq * dt;
+        const drawY = c.y + Math.sin(c.phase) * c.bobAmp;
+
+        // Check collision with plane body or mechanical arm
+        const distBody = Math.hypot(c.x - player.x, drawY - player.y);
+        const distArm = Math.hypot(c.x - grabX, drawY - grabY);
+
+        if (distBody < 54 || distArm < 48) {
+          const isBud = c.type === 'bud';
+          combo += 1;
+          comboTimer = 4.2;
+          const mult = Math.min(combo, 5);
+          const basePts = isBud ? 25 : 10;
+          const pts = basePts * mult;
+          score += pts;
+
+          if (isBud) {
+            budsCaught += 1;
+            SoundFX.playBud();
+            spawnPetalBurst(c.x, drawY, true);
+            spawnPopup(c.x, drawY - 12, `+${pts}`, '#ffd166');
+          } else {
+            rosesCaught += 1;
+            SoundFX.playRose(combo);
+            spawnPetalBurst(c.x, drawY, false);
+            spawnPopup(c.x, drawY - 12, `+${pts}`, '#ffb3ba');
+          }
+
+          // Animate mechanical grabber arm
+          player.armReach = 1.0;
+          player.armHoldingTimer = 0.65;
+
+          updateHUD();
+          collectibles.splice(i, 1);
+          continue;
+        }
+
+        if (c.x < -100) {
+          collectibles.splice(i, 1);
+        }
+      }
+
+      // --- Update Thorns ---
+      for (let i = thorns.length - 1; i >= 0; i--) {
+        const t = thorns[i];
+        t.x -= t.speed * dt;
+        t.phase += t.bobFreq * dt;
+        t.rot += t.rotSpeed * dt;
+        const drawY = t.y + Math.sin(t.phase) * t.bobAmp;
+
+        if (player.invincibleTimer <= 0) {
+          const dist = Math.hypot(t.x - player.x, drawY - player.y);
+          // Forgiving hitbox on plane body (26px) + thorn radius
+          if (dist < t.radius + 24) {
+            lives -= 1;
+            combo = 0;
+            comboTimer = 0;
+            player.invincibleTimer = 1.65;
+            shakeTime = 0.32;
+            shakeMagnitude = 9;
+            SoundFX.playThorn();
+            spawnLeafBurst(t.x, drawY);
+            spawnPopup(player.x, player.y - 35, 'Ouch!', '#ff6b6b');
+            thorns.splice(i, 1);
+            updateHUD();
+
+            if (lives <= 0) {
+              triggerGameOver();
+              return;
+            }
+            continue;
+          }
+        }
+
+        if (t.x < -120) {
+          thorns.splice(i, 1);
+        }
+      }
+
+      // --- Update Particles ---
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.kind === 'petal' || p.kind === 'leaf') {
+          p.vy += 45 * dt; // Gentle gravity
+          p.rot += p.rotSpeed * dt;
+        }
+      }
+
+      // --- Update Floating Popups ---
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const pop = popups[i];
+        pop.life -= dt;
+        pop.y -= 42 * dt;
+        if (pop.life <= 0) {
+          popups.splice(i, 1);
+        }
+      }
+    }
+
+    function updateBackground(dt) {
+      const speedMult = gameState === STATE.PLAYING ? difficulty : 0.45;
+      clouds.forEach((c) => {
+        c.x -= c.speed * speedMult * dt;
+        if (c.x < -180 * c.scale) {
+          c.x = width + 160 * c.scale;
+          c.y = 40 + Math.random() * (height * 0.65);
+        }
+      });
+      windLines.forEach((w) => {
+        w.x -= w.speed * speedMult * dt;
+        if (w.x + w.len < 0) {
+          w.x = width + 40;
+          w.y = Math.random() * height;
+        }
+      });
+    }
+
+    // =========================================================================
+    // CUSTOM HAND-DRAWN STORYBOOK RENDERERS
+    // =========================================================================
+
+    function drawBackground() {
+      // Warm twilight-to-pastel-dusk sky gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+      skyGrad.addColorStop(0, '#36415c');    // Soft twilight indigo
+      skyGrad.addColorStop(0.42, '#6d688a'); // Dusty lavender
+      skyGrad.addColorStop(0.78, '#c98a92'); // Warm rose dusk
+      skyGrad.addColorStop(1, '#f4c79c');    // Warm peach horizon
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle twinkling twilight stars near top
+      const now = performance.now() * 0.002;
+      stars.forEach((s) => {
+        const alpha = 0.25 + 0.35 * Math.sin(now + s.phase);
+        ctx.fillStyle = `rgba(255, 248, 225, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Illustrated parallax clouds
+      clouds.forEach((c) => {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(c.scale, c.scale);
+        ctx.fillStyle = c.layer === 0 ? 'rgba(255, 242, 232, 0.22)' : 'rgba(255, 246, 236, 0.36)';
+        ctx.strokeStyle = 'rgba(35, 31, 32, 0.16)';
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.arc(-32, 8, 22, Math.PI * 0.5, Math.PI * 1.5);
+        ctx.arc(-6, -10, 28, Math.PI * 1.0, Math.PI * 1.9);
+        ctx.arc(28, -4, 24, Math.PI * 1.15, Math.PI * 1.95);
+        ctx.arc(46, 10, 18, Math.PI * 1.3, Math.PI * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Gentle wind speed lines
+      windLines.forEach((w) => {
+        ctx.strokeStyle = `rgba(255, 248, 240, ${w.alpha})`;
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(w.x, w.y);
+        ctx.lineTo(w.x + w.len, w.y);
+        ctx.stroke();
+      });
+    }
+
+    // Draw Pink Blooming Rose on a green stem
+    function drawRose(x, y, scale = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      // Green stem trailing to the right
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(10, 2);
+      ctx.quadraticCurveTo(28, 6, 48, 0);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#5c9461';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(10, 2);
+      ctx.quadraticCurveTo(28, 6, 48, 0);
+      ctx.stroke();
+
+      // Tiny leaf on stem
+      ctx.fillStyle = '#5c9461';
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(30, 7, 7, 3.5, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Outer rose petals
+      ctx.fillStyle = '#e5808f';
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(-4, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner layered petals
+      ctx.fillStyle = '#f4a4b0';
+      ctx.beginPath();
+      ctx.arc(-5, -1, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Spiral rose center
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(-5, -1, 5, 0.2, Math.PI * 1.65);
+      ctx.stroke();
+
+      // Sepal base
+      ctx.fillStyle = '#5c9461';
+      ctx.beginPath();
+      ctx.moveTo(8, -5);
+      ctx.lineTo(16, 1);
+      ctx.lineTo(8, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Draw Sleek Golden Yellow Rosebud on slender stem
+    function drawGoldenBud(x, y, scale = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      // Sleek speed trail
+      ctx.strokeStyle = 'rgba(255, 224, 130, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(42, 0);
+      ctx.lineTo(68, 0);
+      ctx.stroke();
+
+      // Slender green stem
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.quadraticCurveTo(24, 3, 42, -1);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#68a36c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.quadraticCurveTo(24, 3, 42, -1);
+      ctx.stroke();
+
+      // Golden yellow bud pointing left
+      ctx.fillStyle = '#f6c953';
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(-16, 0);
+      ctx.quadraticCurveTo(-4, -10, 8, -5);
+      ctx.quadraticCurveTo(12, 0, 8, 5);
+      ctx.quadraticCurveTo(-4, 10, -16, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner petal fold line
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-13, 0);
+      ctx.quadraticCurveTo(-2, -2, 6, 0);
+      ctx.stroke();
+
+      // Green calyx
+      ctx.fillStyle = '#5c9461';
+      ctx.beginPath();
+      ctx.moveTo(6, -6);
+      ctx.lineTo(13, 0);
+      ctx.lineTo(6, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Draw Twisted, Spiky Green Thorny Vine
+    function drawThornVine(t, drawY) {
+      ctx.save();
+      ctx.translate(t.x, drawY);
+      ctx.rotate(t.rot);
+      ctx.scale(t.size, t.size);
+
+      // Spikes / Thorns along the vine
+      const spikes = [
+        { x: -18, y: -6, a: -1.9 },
+        { x: -4, y: 11, a: 1.3 },
+        { x: 10, y: -10, a: -1.2 },
+        { x: 22, y: 7, a: 1.1 },
+        { x: -24, y: 8, a: 2.3 }
+      ];
+
+      ctx.fillStyle = '#487a52';
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 2;
+      spikes.forEach((sp) => {
+        ctx.save();
+        ctx.translate(sp.x, sp.y);
+        ctx.rotate(sp.a);
+        ctx.beginPath();
+        ctx.moveTo(-5, 0);
+        ctx.lineTo(0, -12);
+        ctx.lineTo(5, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Twisted vine body (thick dark outline + green fill)
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(-30, 4);
+      ctx.bezierCurveTo(-18, -18, -4, 22, 10, -12);
+      ctx.bezierCurveTo(18, -24, 24, 14, 32, 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#3f7349';
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(-30, 4);
+      ctx.bezierCurveTo(-18, -18, -4, 22, 10, -12);
+      ctx.bezierCurveTo(18, -24, 24, 14, 32, 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Draw The Pilot in the Teal-Blue Propeller Airplane
+    function drawPlayer() {
+      // Blink during invincibility
+      if (player.invincibleTimer > 0 && Math.floor(player.invincibleTimer * 14) % 2 === 0) {
+        return;
+      }
+
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.tilt);
+
+      const ink = '#231f20';
+
+      // 1. Articulated Mechanical Grabber Arm underneath the plane
+      const reachAngle = -0.35 * player.armReach;
+      ctx.save();
+      ctx.translate(2, 16);
+      ctx.rotate(reachAngle);
+
+      // Upper arm segment
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(14, 18);
+      ctx.stroke();
+      ctx.strokeStyle = '#9aa8b2';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Elbow joint
+      ctx.fillStyle = '#5e6b73';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(14, 18, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Forearm segment
+      const foreX = 14 + 18 + player.armReach * 10;
+      const foreY = 18 - 3 - player.armReach * 8;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 4.6;
+      ctx.beginPath();
+      ctx.moveTo(14, 18);
+      ctx.lineTo(foreX, foreY);
+      ctx.stroke();
+      ctx.strokeStyle = '#9aa8b2';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Little mechanical hand/claw
+      ctx.fillStyle = '#d8dee2';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(foreX + 3, foreY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // If just caught a flower, show a tiny blossom in the claw!
+      if (player.armHoldingTimer > 0) {
+        ctx.fillStyle = '#f28482';
+        ctx.beginPath();
+        ctx.arc(foreX + 8, foreY - 5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 2. Bouquet of Pink Roses tucked behind the pilot in the tail
+      ctx.save();
+      ctx.translate(-30, -10);
+      ctx.rotate(-0.42);
+      // Paper cone / stems
+      ctx.fillStyle = '#6c9c6e';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6, 12);
+      ctx.lineTo(-10, -8);
+      ctx.lineTo(8, -8);
+      ctx.lineTo(4, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 3 little pink roses in the bouquet
+      const bRoses = [{ x: -6, y: -11 }, { x: 4, y: -12 }, { x: -1, y: -17 }];
+      bRoses.forEach((r) => {
+        ctx.fillStyle = '#ea8997';
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // 3. Tail Fin
+      ctx.fillStyle = '#4e8999';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-36, 0);
+      ctx.lineTo(-48, -14);
+      ctx.lineTo(-40, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 4. Cartoon Pilot in Cockpit
+      ctx.save();
+      ctx.translate(-4, -14);
+      // Face
+      ctx.fillStyle = '#f6d5c3';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Green Aviator Cap
+      ctx.fillStyle = '#4e7d5b';
+      ctx.beginPath();
+      ctx.arc(-1, -2, 13.5, Math.PI * 0.92, Math.PI * 2.02);
+      ctx.lineTo(10, -4);
+      ctx.quadraticCurveTo(-2, -10, -14, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Ear flap
+      ctx.beginPath();
+      ctx.ellipse(-11, 4, 4.5, 7, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Goggles on forehead
+      ctx.fillStyle = '#9be0d4';
+      ctx.beginPath();
+      ctx.ellipse(2, -10, 5.5, 3.8, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(10, -9, 4.5, 3.3, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Eyes, rosy cheek, and cute smile
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.arc(4, -1, 1.8, 0, Math.PI * 2);
+      ctx.arc(10, -1, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(238, 120, 130, 0.65)';
+      ctx.beginPath();
+      ctx.ellipse(2, 4, 3.2, 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(7, 3.5, 2.8, 0.2, Math.PI * 0.85);
+      ctx.stroke();
+      ctx.restore();
+
+      // 5. Airplane Fuselage (Teal-Blue)
+      ctx.fillStyle = '#538f9f';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-36, 4);
+      ctx.quadraticCurveTo(-18, -10, 18, -9);
+      ctx.quadraticCurveTo(32, -8, 34, 4);
+      ctx.quadraticCurveTo(32, 17, 14, 18);
+      ctx.quadraticCurveTo(-18, 19, -36, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cockpit rim highlight
+      ctx.strokeStyle = '#7db9c9';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-14, -4);
+      ctx.quadraticCurveTo(0, -7, 14, -5);
+      ctx.stroke();
+
+      // 6. Striped Wing
+      ctx.save();
+      ctx.translate(-8, 6);
+      ctx.fillStyle = '#71aab8';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-8, -2);
+      ctx.lineTo(-28, 14);
+      ctx.quadraticCurveTo(-24, 21, -14, 18);
+      ctx.lineTo(10, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cream stripe on wing
+      ctx.strokeStyle = '#f8f1e5';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-14, 6);
+      ctx.lineTo(-4, 12);
+      ctx.stroke();
+      ctx.restore();
+
+      // 7. Spinning Propeller in front
+      ctx.save();
+      ctx.translate(36, 4);
+      const bladeLen = 19 + Math.sin(player.propAngle) * 4;
+      // Translucent motion blur disc
+      ctx.fillStyle = 'rgba(240, 244, 248, 0.42)';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5.5, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Spinning blade line
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -bladeLen);
+      ctx.lineTo(0, bladeLen);
+      ctx.stroke();
+
+      // Nose hub
+      ctx.fillStyle = '#d9e3e8';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // Draw Particles & Floating Score Popups
+    function drawParticles() {
+      particles.forEach((p) => {
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(p.x, p.y);
+
+        if (p.kind === 'puff') {
+          ctx.fillStyle = 'rgba(255, 250, 244, 0.7)';
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * (1.4 - alpha * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'petal' || p.kind === 'leaf') {
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = '#231f20';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (p.kind === 'sparkle') {
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = '#231f20';
+          ctx.lineWidth = 1.2;
+          const s = p.size;
+          ctx.beginPath();
+          ctx.moveTo(0, -s);
+          ctx.lineTo(s * 0.35, -s * 0.35);
+          ctx.lineTo(s, 0);
+          ctx.lineTo(s * 0.35, s * 0.35);
+          ctx.lineTo(0, s);
+          ctx.lineTo(-s * 0.35, s * 0.35);
+          ctx.lineTo(-s, 0);
+          ctx.lineTo(-s * 0.35, -s * 0.35);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      });
+
+      // Floating Score Popups
+      popups.forEach((pop) => {
+        const alpha = Math.max(0, pop.life / pop.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = '700 22px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#231f20';
+        ctx.strokeText(pop.text, pop.x, pop.y);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      });
+    }
+
+    // --- Main Render ---
+    function render() {
+      ctx.save();
+
+      // Apply subtle screen shake on thorn impact
+      if (shakeTime > 0) {
+        const dx = (Math.random() - 0.5) * shakeMagnitude * 2;
+        const dy = (Math.random() - 0.5) * shakeMagnitude * 2;
+        ctx.translate(dx, dy);
+      }
+
+      drawBackground();
+
+      // Draw Collectibles
+      collectibles.forEach((c) => {
+        const drawY = c.y + Math.sin(c.phase) * c.bobAmp;
+        if (c.type === 'bud') drawGoldenBud(c.x, drawY, c.scale);
+        else drawRose(c.x, drawY, c.scale);
+      });
+
+      // Draw Thorny Vines
+      thorns.forEach((t) => {
+        const drawY = t.y + Math.sin(t.phase) * t.bobAmp;
+        drawThornVine(t, drawY);
+      });
+
+      // Draw Particles behind/around player
+      drawParticles();
+
+      // Draw Player
+      drawPlayer();
+
+      ctx.restore();
+    }
+
+    // --- Animation Loop ---
+    let lastTime = 0;
+    function gameLoop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+      lastTime = timestamp;
+
+      update(dt);
+      render();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // --- Event Listeners for UI Buttons ---
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+    resumeBtn.addEventListener('click', togglePause);
+    pauseBtn.addEventListener('click', () => {
+      if (gameState === STATE.PLAYING || gameState === STATE.PAUSED) {
+        togglePause();
+      }
+    });
+    muteBtn.addEventListener('click', () => {
+      SoundFX.init();
+      SoundFX.toggleMute();
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // Initialize on window load
+    window.onload = function () {
+      resizeCanvas();
+      player.reset();
+      updateHUD();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
